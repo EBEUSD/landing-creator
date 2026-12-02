@@ -496,7 +496,9 @@ export default function CanvasItemNotes({ instanceId, notes, onUpdate, storeId }
       const { getStorage, ref, uploadBytes, getDownloadURL } = await import('firebase/storage')
       const { getApp } = await import('firebase/app')
       const ext = file.name.split('.').pop().toLowerCase() || 'jpg'
-      const storageRef = ref(getStorage(getApp()), `canvas-images/${instanceId}/${rowId}/${type}.${ext}`)
+      // Nombre único por subida: nunca se pisa un archivo existente, que puede
+      // estar usándolo otro proyecto (p. ej. una copia hecha con "Duplicar").
+      const storageRef = ref(getStorage(getApp()), `canvas-images/${instanceId}/${rowId}/${type}-${crypto.randomUUID()}.${ext}`)
       await uploadBytes(storageRef, file, { contentType: file.type || `image/${ext}` })
       const url = await getDownloadURL(storageRef)
       updateItem(rowId, type === 'desktop' ? 'imageDesktop' : 'imageMobile', url)

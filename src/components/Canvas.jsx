@@ -77,7 +77,8 @@ function RefImgModal({ item, storeId, onClose, onSave, onRemove }) {
       try {
         const res = await fetch(preview)
         const blob = await res.blob()
-        const imgRef = storageRef(storage, `ref-images/${storeId}/${item.instanceId}.jpg`)
+        // Nombre único por subida: nunca se pisa un archivo que use otro proyecto.
+        const imgRef = storageRef(storage, `ref-images/${storeId}/${item.instanceId}-${crypto.randomUUID()}.jpg`)
         await uploadBytes(imgRef, blob)
         const url = await getDownloadURL(imgRef)
         onSave(url)
