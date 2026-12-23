@@ -57,28 +57,37 @@ function getDominantStatus(notes) {
   return null
 }
 
-function RefImgModal({ item, storeId, onClose, onSave, onRemove }) {
+// Imágenes por componente. "Preview" es una referencia chica; "Mockup" es el
+// diseño de cómo tiene que verse, así que se guarda con más resolución.
+const IMG_KINDS = {
+  referenceImg: { title: 'Imagen de referencia', folder: 'ref-images', prefix: '', maxWidth: 1400, quality: 0.78 },
+  mockupImg:    { title: 'Mockup (diseño de cómo tiene que verse)', folder: 'ref-images', prefix: 'mockup-', maxWidth: 2600, quality: 0.9 },
+}
+
+function RefImgModal({ item, field = 'referenceImg', storeId, onClose, onSave, onRemove }) {
+  const kind = IMG_KINDS[field]
+  const current = item[field] || null
   const fileInputRef = useRef(null)
-  const [preview, setPreview] = useState(item.referenceImg || null)
+  const [preview, setPreview] = useState(current)
   const [loading, setLoading] = useState(false)
 
   const handleFile = async (file) => {
     if (!file || !file.type.startsWith('image/')) return
     setLoading(true)
-    const compressed = await compressImage(file)
+    const compressed = await compressImage(file, kind.maxWidth, kind.quality)
     setPreview(compressed)
     setLoading(false)
   }
 
   const handleSave = async () => {
-    if (!preview || preview === item.referenceImg) return
+    if (!preview || preview === current) return
     if (preview.startsWith('data:')) {
       setLoading(true)
       try {
         const res = await fetch(preview)
         const blob = await res.blob()
         // Nombre único por subida: nunca se pisa un archivo que use otro proyecto.
-        const imgRef = storageRef(storage, `ref-images/${storeId}/${item.instanceId}-${crypto.randomUUID()}.jpg`)
+        const imgRef = storageRef(storage, `${kind.folder}/${storeId}/${kind.prefix}${item.instanceId}-${crypto.randomUUID()}.jpg`)
         await uploadBytes(imgRef, blob)
         const url = await getDownloadURL(imgRef)
         onSave(url)
@@ -97,7 +106,7 @@ function RefImgModal({ item, storeId, onClose, onSave, onRemove }) {
     <div className="refimg-overlay" onMouseDown={e => e.target === e.currentTarget && onClose()}>
       <div className="refimg-modal">
         <div className="refimg-modal__head">
-          <span className="refimg-modal__title">Imagen de referencia</span>
+          <span className="refimg-modal__title">{kind.title}</span>
           <span className="refimg-modal__sub">{item.label || item.name}</span>
           <button className="refimg-modal__close" onClick={onClose}>✕</button>
         </div>
@@ -108,7 +117,12 @@ function RefImgModal({ item, storeId, onClose, onSave, onRemove }) {
           onClick={() => !preview && fileInputRef.current?.click()}
         >
           {loading ? <span className="refimg-modal__hint">Procesando...</span>
-            : preview ? <img className="refimg-modal__img" src={preview} alt="Referencia" />
+            : preview ? (
+              <img className="refimg-modal__img" src={preview} alt={kind.title}
+                title={preview.startsWith('data:') ? undefined : 'Abrir en tamaño real'}
+                style={preview.startsWith('data:') ? undefined : { cursor: 'zoom-in' }}
+                onClick={() => !preview.startsWith('data:') && window.open(preview, '_blank', 'noopener')} />
+            )
             : (
               <div className="refimg-modal__empty">
                 <svg width="36" height="36" viewBox="0 0 24 24" fill="none">
@@ -124,8 +138,8 @@ function RefImgModal({ item, storeId, onClose, onSave, onRemove }) {
           onChange={e => handleFile(e.target.files[0])} />
         <div className="refimg-modal__actions">
           {preview && <button className="btn-ghost" onClick={() => fileInputRef.current?.click()}>Cambiar imagen</button>}
-          {item.referenceImg && <button className="btn-ghost refimg-modal__btn-remove" onClick={() => { onRemove(); onClose() }}>Quitar</button>}
-          <button className="btn-primary" onClick={handleSave} disabled={!preview || preview === item.referenceImg || loading}>
+          {current && <button className="btn-ghost refimg-modal__btn-remove" onClick={() => { onRemove(); onClose() }}>Quitar</button>}
+          <button className="btn-primary" onClick={handleSave} disabled={!preview || preview === current || loading}>
             {loading ? 'Subiendo...' : 'Guardar'}
           </button>
         </div>
@@ -296,12 +310,19 @@ export default function Canvas({ items, fullscreen, compact, onSetCompact, miniZ
                     <div className="canvas-item__actions">
                       <button
                         className={`canvas-item__btn canvas-item__btn--preview${item.referenceImg ? ' canvas-item__btn--preview-set' : ''}`}
-                        onClick={() => setRefImgItem(item)}
+                        onClick={() => setRefImgItem({ item, field: 'referenceImg' })}
                         onMouseEnter={() => item.referenceImg && setPreviewOpenId(item.instanceId)}
                         onMouseLeave={() => setPreviewOpenId(null)}
                         title={item.referenceImg ? 'Ver / cambiar imagen de referencia' : 'Cargar imagen de referencia'}
                       >
                         {item.referenceImg ? '● Preview' : 'Preview'}
+                      </button>
+                      <button
+                        className={`canvas-item__btn canvas-item__btn--preview${item.mockupImg ? ' canvas-item__btn--preview-set' : ''}`}
+                        onClick={() => setRefImgItem({ item, field: 'mockupImg' })}
+                        title={item.mockupImg ? 'Ver / cambiar mockup' : 'Cargar mockup (diseño de cómo tiene que verse)'}
+                      >
+                        {item.mockupImg ? '● Mockup' : 'Mockup'}
                       </button>
                       <button className="canvas-item__btn" onClick={() => onMove(index, -1)} disabled={index === 0} title="Subir">↑</button>
                       <button className="canvas-item__btn" onClick={() => onMove(index, 1)} disabled={index === items.length - 1} title="Bajar">↓</button>
@@ -368,9 +389,9 @@ export default function Canvas({ items, fullscreen, compact, onSetCompact, miniZ
       </div>
 
       {refImgItem && (
-        <RefImgModal item={refImgItem} storeId={storeId} onClose={() => setRefImgItem(null)}
-          onSave={(img) => onUpdateDims(refImgItem.instanceId, { referenceImg: img })}
-          onRemove={() => onUpdateDims(refImgItem.instanceId, { referenceImg: null })} />
+        <RefImgModal item={refImgItem.item} field={refImgItem.field} storeId={storeId} onClose={() => setRefImgItem(null)}
+          onSave={(img) => onUpdateDims(refImgItem.item.instanceId, { [refImgItem.field]: img })}
+          onRemove={() => onUpdateDims(refImgItem.item.instanceId, { [refImgItem.field]: null })} />
       )}
 
       {exportItem && (
