@@ -57,14 +57,14 @@ function getDominantStatus(notes) {
   return null
 }
 
-// Imágenes por componente. "Preview" es una referencia chica; "Mockup" es el
-// diseño de cómo tiene que verse, así que se guarda con más resolución.
+// "Preview" es una referencia chica por componente; "Mockup" es el diseño de
+// cómo tiene que quedar toda la landing, así que se guarda con más resolución.
 const IMG_KINDS = {
   referenceImg: { title: 'Imagen de referencia', folder: 'ref-images', prefix: '', maxWidth: 1400, quality: 0.78 },
-  mockupImg:    { title: 'Mockup (diseño de cómo tiene que verse)', folder: 'ref-images', prefix: 'mockup-', maxWidth: 2600, quality: 0.9 },
+  mockupImg:    { title: 'Mockup de la landing', folder: 'ref-images', prefix: 'mockup-', maxWidth: 1920, quality: 0.9 },
 }
 
-function RefImgModal({ item, field = 'referenceImg', storeId, onClose, onSave, onRemove }) {
+export function RefImgModal({ item, field = 'referenceImg', storeId, onClose, onSave, onRemove }) {
   const kind = IMG_KINDS[field]
   const current = item[field] || null
   const fileInputRef = useRef(null)
@@ -316,13 +316,6 @@ export default function Canvas({ items, fullscreen, compact, onSetCompact, miniZ
                         title={item.referenceImg ? 'Ver / cambiar imagen de referencia' : 'Cargar imagen de referencia'}
                       >
                         {item.referenceImg ? '● Preview' : 'Preview'}
-                      </button>
-                      <button
-                        className={`canvas-item__btn canvas-item__btn--preview${item.mockupImg ? ' canvas-item__btn--preview-set' : ''}`}
-                        onClick={() => setRefImgItem({ item, field: 'mockupImg' })}
-                        title={item.mockupImg ? 'Ver / cambiar mockup' : 'Cargar mockup (diseño de cómo tiene que verse)'}
-                      >
-                        {item.mockupImg ? '● Mockup' : 'Mockup'}
                       </button>
                       <button className="canvas-item__btn" onClick={() => onMove(index, -1)} disabled={index === 0} title="Subir">↑</button>
                       <button className="canvas-item__btn" onClick={() => onMove(index, 1)} disabled={index === items.length - 1} title="Bajar">↓</button>

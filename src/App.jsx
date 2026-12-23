@@ -3,7 +3,7 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { doc, setDoc, getDoc, getDocs, deleteDoc, collection, query, orderBy, onSnapshot, runTransaction } from 'firebase/firestore'
 import { db } from './firebase'
 import Palette from './components/Palette'
-import Canvas from './components/Canvas'
+import Canvas, { RefImgModal } from './components/Canvas'
 import CanvasQuickNav from './components/CanvasQuickNav'
 import { STORES, draftKey, backupKey } from './stores'
 import { parseBulkPaletteText } from './utils/dims'
@@ -504,6 +504,7 @@ function mergeProjectThreeWay(base, local, server) {
     palette: mergeValue(base.palette, local.palette, server.palette),
     name: mergeValue(base.name, local.name, server.name),
     folderLink: mergeValue(base.folderLink, local.folderLink, server.folderLink),
+    mockupImg: mergeValue(base.mockupImg, local.mockupImg, server.mockupImg),
     eventId: mergeValue(base.eventId, local.eventId, server.eventId),
     projectCode: mergeValue(base.projectCode, local.projectCode, server.projectCode),
   }
@@ -518,6 +519,7 @@ function projectContent(p, palette) {
     palette,
     name: (p.name || '').trim() || 'Sin título',
     folderLink: p.folderLink || '',
+    mockupImg: p.mockupImg || null,
     eventId: p.eventId ?? null,
     projectCode: p.projectCode ?? null,
   }
@@ -585,6 +587,8 @@ export default function App() {
   const currentProjectIdRef = useRef(urlProjectId ?? null)
   const [projectName, setProjectName] = useState(() => draft?.projectName ?? '')
   const [folderLink, setFolderLink] = useState(() => draft?.folderLink ?? '')
+  const [mockupImg, setMockupImg] = useState(() => draft?.mockupImg ?? null)
+  const [showMockup, setShowMockup] = useState(false)
   const [eventId, setEventId] = useState(() => draft?.eventId ?? null)
   const [projectCode, setProjectCode] = useState(() => draft?.projectCode ?? null)
   const [loadingProject, setLoadingProject] = useState(!!urlProjectId)
@@ -626,6 +630,7 @@ export default function App() {
           setCurrentProjectId(urlProjectId)
           currentProjectIdRef.current = urlProjectId
           setFolderLink(p.folderLink || '')
+          setMockupImg(p.mockupImg || null)
           setEventId(p.eventId || null)
           setProjectCode(p.projectCode || null)
           lastKnownSavedAtRef.current = p.savedAt ?? null
@@ -667,8 +672,8 @@ export default function App() {
   // antes permitía que una pestaña nueva heredara sin querer un proyecto real.
   useEffect(() => {
     if (currentProjectId) return
-    localStorage.setItem(draftKey(storeId), JSON.stringify({ canvas, deletedItems, palette, projectName, folderLink, eventId, projectCode }))
-  }, [canvas, deletedItems, palette, projectName, currentProjectId, folderLink, eventId, projectCode, storeId])
+    localStorage.setItem(draftKey(storeId), JSON.stringify({ canvas, deletedItems, palette, projectName, folderLink, mockupImg, eventId, projectCode }))
+  }, [canvas, deletedItems, palette, projectName, currentProjectId, folderLink, mockupImg, eventId, projectCode, storeId])
 
   // Backup local por proyecto: se guarda en la PC del usuario en cada cambio,
   // independiente del autoguardado a Firestore. Sirve como red de contención
@@ -679,12 +684,12 @@ export default function App() {
     if (!currentProjectId || loadingProject || localBackupPrompt) return
     try {
       localStorage.setItem(backupKey(storeId, currentProjectId), JSON.stringify({
-        savedAt: Date.now(), canvas, deletedItems, palette, projectName, folderLink, eventId, projectCode,
+        savedAt: Date.now(), canvas, deletedItems, palette, projectName, folderLink, mockupImg, eventId, projectCode,
       }))
     } catch (err) {
       console.error('No se pudo guardar el backup local:', err)
     }
-  }, [canvas, deletedItems, palette, projectName, folderLink, eventId, projectCode, currentProjectId, loadingProject, storeId, localBackupPrompt])
+  }, [canvas, deletedItems, palette, projectName, folderLink, mockupImg, eventId, projectCode, currentProjectId, loadingProject, storeId, localBackupPrompt])
 
   const mergeLocalBackup = () => {
     if (!localBackupPrompt) return
@@ -728,10 +733,10 @@ export default function App() {
     if (!currentProjectId) return canvas.length > 0 || !!projectName.trim()
     if (!baseContent) return false
     return !sameValue(
-      projectContent({ canvas, deletedItems, name: projectName, folderLink, eventId, projectCode }, palette),
+      projectContent({ canvas, deletedItems, name: projectName, folderLink, mockupImg, eventId, projectCode }, palette),
       baseContent
     )
-  }, [loadingProject, currentProjectId, baseContent, canvas, deletedItems, projectName, folderLink, eventId, projectCode, palette])
+  }, [loadingProject, currentProjectId, baseContent, canvas, deletedItems, projectName, folderLink, mockupImg, eventId, projectCode, palette])
 
   // Aviso del navegador si se intenta cerrar/recargar/salir con cambios sin guardar.
   useEffect(() => {
@@ -958,7 +963,7 @@ export default function App() {
 
   // ── Project handlers ──────────────────────────────
   const currentLocalContent = () => projectContent(
-    { canvas, deletedItems, name: projectName, folderLink, eventId, projectCode },
+    { canvas, deletedItems, name: projectName, folderLink, mockupImg, eventId, projectCode },
     palette
   )
 
@@ -1049,6 +1054,7 @@ export default function App() {
     setPalette(content.palette)
     setProjectName(content.name)
     setFolderLink(content.folderLink)
+    setMockupImg(content.mockupImg)
     setEventId(content.eventId)
     setProjectCode(content.projectCode)
   }
@@ -1131,6 +1137,7 @@ export default function App() {
     setCurrentProjectId(null)
     setProjectName('')
     setFolderLink('')
+    setMockupImg(null)
     setEventId(null)
     setProjectCode(null)
     localStorage.removeItem(draftKey(storeId))
@@ -1305,6 +1312,15 @@ export default function App() {
                 )}
               </div>
             )}
+            {!fullscreen && (
+              <button
+                className={`btn-ghost${mockupImg ? ' btn-ghost--active' : ''}`}
+                onClick={() => setShowMockup(true)}
+                title={mockupImg ? 'Ver / cambiar el mockup de la landing' : 'Cargar el mockup de cómo tiene que quedar la landing'}
+              >
+                {mockupImg ? '● Mockup landing' : '+ Mockup landing'}
+              </button>
+            )}
             {canvas.some(i => i.referenceImg) && (
               <button className="btn-ghost" onClick={() => setPreviewAll(true)}>
                 ⊞ Preview refs
@@ -1324,6 +1340,15 @@ export default function App() {
               {fullscreen ? '✕ Cerrar' : '⊡ Vista mini'}
             </button>
           </header>
+          {showMockup && (
+            <RefImgModal
+              item={{ instanceId: currentProjectId || 'sin-guardar', name: projectName || 'Landing', mockupImg }}
+              field="mockupImg" storeId={storeId}
+              onClose={() => setShowMockup(false)}
+              onSave={setMockupImg}
+              onRemove={() => setMockupImg(null)}
+            />
+          )}
           <Canvas
             items={canvas}
             fullscreen={fullscreen}
