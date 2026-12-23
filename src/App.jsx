@@ -296,6 +296,8 @@ const DEFAULT_PALETTE_ROUGE = DEFAULT_PALETTE.map(cat => {
         { ...cat.variants[0], image: ROUGE_IMAGES.bannerALargo },
         // Medida de "Cards" propia de Rouge (700x945) — Beauty24/Maison mantienen 1450x1250.
         { ...cat.variants[1], width: 700, height: 945, image: ROUGE_IMAGES.bannerAChicos },
+        // Banner A con piezas cuadradas, solo en Rouge.
+        { id: 'cuadrados', name: 'Cuadrados', layout: 'grid', cols: 3, width: 1000, height: 1000 },
       ],
     }
   }
